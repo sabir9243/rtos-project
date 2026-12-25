@@ -1,0 +1,4 @@
+config SOC_RP2350
+  bool "RP2350"
+  default y
+

@@ -1,0 +1,49 @@
+# Bare-metal/RTOS build scaffold
+
+This repository provides a small Zephyr-inspired build pipeline for a Cortex-M33/RP2350-style firmware project.
+
+## Layout
+
+- `builds/<application>/`: application source, `prj.conf`, and `app.overlay`.
+- `boards/<board>/`: board DTS, defaults, and CMake metadata.
+- `soc/<soc>/`: SoC DTSI, linker script, defaults, and CMake metadata.
+- `arch/<architecture>/`: architecture startup and CPU support.
+- `kernel/`, `subsys/`, and `drivers/`: firmware components.
+- `dts/bindings/`: Devicetree binding schemas.
+- `tools/`: configuration, Devicetree, and packaging scripts.
+- `out/<application>/`: generated and intermediate build state.
+- `RELEASE/<application>/`: deployable ELF, BIN, HEX, and MAP files.
+
+`apps/` and `others/` are legacy placeholders and are not used by CMake.
+
+## Build
+
+Install host build dependencies:
+
+```bat
+python -m pip install -r tools/requirements.txt
+```
+
+Build the example application:
+
+```bat
+python tools/build.py --build pico-analyser --board pico-2 --soc rp2350
+```
+
+The result is written under `out/pico-analyser/` and `RELEASE/pico-analyser/`.
+
+## Configuration precedence
+
+Fragments are applied in this order:
+
+1. `soc/<soc>/<soc>_defconfig`
+2. `boards/<board>/<board>_defconfig`
+3. `builds/<application>/prj.conf`
+4. `builds/<application>/board.conf`, if present
+5. `builds/<application>/release.conf`, if present
+
+The resulting configuration is stored in `out/<application>/.config`.
+
+## Device Tree
+
+The board DTS is combined with `builds/<application>/app.overlay` during orchestration. `devicetree_generated.h` is written for C/C++ consumers. A production build should replace the lightweight DTS merger with `dtc`/`fdtoverlay` and schema validation.

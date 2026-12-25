@@ -1,0 +1,4 @@
+kconfiglib>=14.1.0
+PyYAML>=6.0
+ninja>=1.11.1
+

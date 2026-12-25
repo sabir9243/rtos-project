@@ -1,0 +1,12 @@
+/dts-v1/;
+/include/ "rp2350.dtsi"
+
+/ {
+    model = "Raspberry Pi Pico 2";
+    compatible = "raspberrypi,pico-2", "raspberrypi,rp2350";
+
+    aliases {
+        led0 = &led;
+    };
+};
+

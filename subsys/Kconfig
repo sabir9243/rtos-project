@@ -1,0 +1,8 @@
+menu "Subsystems"
+
+config SUBSYS_CONSOLE
+  bool "Console subsystem"
+  default n
+
+endmenu
+

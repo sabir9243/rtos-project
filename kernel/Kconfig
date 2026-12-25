@@ -1,0 +1,8 @@
+config KERNEL
+  bool "Enable kernel"
+  default y
+
+config KERNEL_TICKLESS
+  bool "Enable tickless scheduling"
+  depends on KERNEL
+

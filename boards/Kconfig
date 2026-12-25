@@ -1,0 +1,4 @@
+config BOARD_PICO_2
+  bool "Raspberry Pi Pico 2"
+  default y
+

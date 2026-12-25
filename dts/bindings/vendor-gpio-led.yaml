@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+description: Vendor GPIO LED
+
+compatible: "vendor,gpio-led"
+
+properties:
+  reg:
+    description: Peripheral register base
+    required: true
+  status:
+    description: Enable or disable the device node
+  label:
+    description: Human-readable device label
+

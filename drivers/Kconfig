@@ -1,0 +1,16 @@
+menu "Device drivers"
+
+config DRIVER_LED
+  bool "LED driver"
+  default n
+
+config DRIVER_UART
+  bool "UART driver"
+  default n
+
+config DRIVER_KEY
+  bool "Key input driver"
+  default n
+
+endmenu
+

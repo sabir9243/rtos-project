@@ -1,0 +1,17 @@
+mainmenu "Bare-metal RTOS build"
+
+config BOARD
+  string
+  default "pico-2"
+
+config SOC
+  string
+  default "rp2350"
+
+source "arch/Kconfig"
+source "soc/Kconfig"
+source "boards/Kconfig"
+source "kernel/Kconfig"
+source "subsys/Kconfig"
+source "drivers/Kconfig"
+
