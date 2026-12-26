@@ -1,0 +1,33 @@
+/ {
+    memory@20000000 {
+        compatible = "raspberrypi,pico-2-sram";
+        device_type = "memory";
+        reg = <0x20000000 0x82000>;
+    };
+
+    flash-controller@10000000 {
+        compatible = "raspberrypi,pico-2-flash";
+        reg = <0x10000000 0x400000>;
+        erase-block-size = <4096>;
+        write-block-size = <256>;
+        status = "okay";
+    };
+
+    pinctrl {
+        compatible = "raspberrypi,rp2350-pinctrl";
+        gpio-available-ranges = <0 30>;
+        status = "okay";
+    };
+
+    board-led {
+        compatible = "vendor,gpio-led";
+        gpios = <25 1>;
+        label = "PICO_2_LED";
+        status = "okay";
+    };
+
+    pico-2-buttons {
+        compatible = "vendor,gpio-buttons";
+        status = "disabled";
+    };
+};

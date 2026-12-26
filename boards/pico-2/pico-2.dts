@@ -1,12 +1,32 @@
 /dts-v1/;
 /include/ "rp2350.dtsi"
+/include/ "pico-2.dtsi"
 
 / {
     model = "Raspberry Pi Pico 2";
     compatible = "raspberrypi,pico-2", "raspberrypi,rp2350";
 
     aliases {
-        led0 = &led;
+        led0 = &led0;
+        uart0 = &uart0;
+        spi0 = &spi0;
+        i2c0 = &i2c0;
     };
+
+    chosen {
+        zephyr,console = &uart0;
+        zephyr,sram = &{/memory@20000000};
+        zephyr,flash = &flash0;
+    };
+
+    board {
+        compatible = "raspberrypi,pico-2";
+        status = "okay";
+    };
+};
+
+&uart0 {
+    status = "okay";
+    current-speed = <115200>;
 };
 

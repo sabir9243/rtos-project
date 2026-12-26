@@ -1,18 +1,212 @@
 import argparse
 import pathlib
 import re
-import sys
+from dataclasses import dataclass, field
 
 
 def sanitize_macro(value: str) -> str:
     return re.sub(r"[^A-Z0-9]", "_", value.upper())
 
 
-def read_node_compatible(text: str) -> list[str]:
-    compatibles: list[str] = []
-    for match in re.finditer(r"compatible\s*=\s*\"([^\"]+)\"", text):
-        compatibles.append(match.group(1))
-    return compatibles
+def expand_includes(text: str, board_dir: pathlib.Path, soc_dir: pathlib.Path) -> str:
+    pattern = re.compile(r"/include/\s*\"([^\"]+)\"\s*")
+
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        candidates = (
+            board_dir / name,
+            soc_dir / name,
+            soc_dir / "dtsi" / name,
+        )
+        for candidate in candidates:
+            if candidate.is_file():
+                included = candidate.read_text(encoding="utf-8")
+                return expand_includes(included, board_dir, soc_dir)
+        raise FileNotFoundError(f"Unable to resolve DTS include {name}")
+
+    previous = ""
+    while previous != text:
+        previous = text
+        text = pattern.sub(replace, text)
+    return text
+
+
+def strip_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    text = re.sub(r"//.*?$", "", text, flags=re.MULTILINE)
+    return text
+
+
+def matching_brace(text: str, opening: int) -> int:
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(opening, len(text)):
+        char = text[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def remove_nested_blocks(text: str) -> str:
+    result: list[str] = []
+    index = 0
+    while index < len(text):
+        opening = text.find("{", index)
+        if opening < 0:
+            result.append(text[index:])
+            break
+        result.append(text[index:opening])
+        closing = matching_brace(text, opening)
+        if closing < 0:
+            result.append(text[opening:])
+            break
+        index = closing + 1
+    return "\n".join(result)
+
+
+def parse_property_values(value: str) -> list[str]:
+    value = value.strip()
+    strings = re.findall(r'"([^"]*)"', value)
+    if strings:
+        return strings
+
+    integers = re.findall(r"<([^>]*)>", value)
+    if integers:
+        tokens: list[str] = []
+        for token in re.findall(r"&?[A-Za-z_][\w.-]*|0x[0-9A-Fa-f]+|\d+", integers[0]):
+            tokens.append(token.removeprefix("&"))
+        return tokens
+
+    if re.fullmatch(r"(?:0x)?[0-9A-Fa-f]+", value):
+        return [value]
+    if value in ("okay", "disabled", "reserved", "fail"):
+        return [value]
+    return [value]
+
+
+def parse_cells(value: str) -> list[int]:
+    values: list[int] = []
+    for token in re.findall(r"(?<![A-Za-z0-9])(?:0x[0-9A-Fa-f]+|\d+)(?![A-Za-z0-9])", value):
+        values.append(int(token, 0))
+    return values
+
+
+@dataclass
+class DeviceNode:
+    name: str
+    label: str = ""
+    unit_address: str = ""
+    parent: str = "/"
+    properties: dict[str, list[str]] = field(default_factory=dict)
+
+    @property
+    def macro_name(self) -> str:
+        identity = self.label or self.name
+        if self.unit_address:
+            identity += "_" + self.unit_address
+        else:
+            identity += "_" + sanitize_macro(self.parent)
+        return "DT_N_" + sanitize_macro(identity)
+
+
+def find_direct_properties(content: str) -> dict[str, list[str]]:
+    properties: dict[str, list[str]] = {}
+    direct = remove_nested_blocks(content)
+    for match in re.finditer(
+        r"(?m)^\s*([a-zA-Z_][\w,-]*)\s*(?:=\s*(.*?))?\s*;",
+        direct,
+    ):
+        name = match.group(1)
+        value = match.group(2)
+        properties[name] = parse_property_values(value or "")
+    return properties
+
+
+def parse_overlay_label_updates(text: str) -> dict[str, dict[str, list[str]]]:
+    updates: dict[str, dict[str, list[str]]] = {}
+    pattern = re.compile(r"&([a-zA-Z_][\w-]*)\s*\{")
+    for match in pattern.finditer(text):
+        closing = matching_brace(text, match.end() - 1)
+        if closing < 0:
+            continue
+        label = match.group(1)
+        content = text[match.end():closing]
+        updates.setdefault(label, {}).update(find_direct_properties(content))
+    return updates
+
+
+def parse_nodes(text: str) -> dict[str, DeviceNode]:
+    nodes: dict[str, DeviceNode] = {}
+    labels: dict[str, DeviceNode] = {}
+    stack: list[DeviceNode] = []
+
+    root = DeviceNode(name="/", label="")
+    nodes["/"] = root
+    stack.append(root)
+
+    pattern = re.compile(
+        r"(?P<label>[a-zA-Z_][\w-]*)\s*:\s*"
+        r"(?P<name>[a-zA-Z_][\w,.-]*)(?:@(?P<unit>[0-9A-Fa-f]+))?\s*\{"
+        r"|(?P<root>/)\s*\{"
+    )
+
+    for match in pattern.finditer(text):
+        if match.group("root"):
+            opening = match.end() - 1
+            closing = matching_brace(text, opening)
+            if closing >= 0:
+                root.properties.update(find_direct_properties(text[opening + 1:closing]))
+            continue
+
+        label = match.group("label") or ""
+        name = match.group("name")
+        unit = match.group("unit") or ""
+        opening = match.end() - 1
+        closing = matching_brace(text, opening)
+        if closing < 0:
+            continue
+
+        parent = "/"
+        for candidate in sorted(nodes.values(), key=lambda item: len(item.name), reverse=True):
+            if text.find(candidate.name, 0, match.start()) >= 0:
+                parent = candidate.parent + "/" + candidate.name
+                break
+
+        node = DeviceNode(
+            name=name,
+            label=label,
+            unit_address=unit,
+            parent=parent,
+            properties=find_direct_properties(text[opening + 1:closing]),
+        )
+        key = f"{parent}/{name}"
+        if unit:
+            key += f"@{unit}"
+        nodes[key] = node
+        if label:
+            labels[label] = node
+
+    for label, properties in parse_overlay_label_updates(text).items():
+        node = labels.get(label)
+        if node:
+            node.properties.update(properties)
+
+    return labels
 
 
 def main() -> int:
@@ -20,6 +214,7 @@ def main() -> int:
     parser.add_argument("--board-dts", required=True, type=pathlib.Path)
     parser.add_argument("--overlay", required=True, type=pathlib.Path)
     parser.add_argument("--bindings", required=True, type=pathlib.Path)
+    parser.add_argument("--soc-dts", type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     args = parser.parse_args()
 
@@ -32,30 +227,115 @@ def main() -> int:
 
     board_text = args.board_dts.read_text(encoding="utf-8")
     overlay_text = args.overlay.read_text(encoding="utf-8")
+    soc_dir = args.soc_dts or args.board_dts.parent
+    resolved_text = expand_includes(
+        board_text,
+        args.board_dts.parent,
+        soc_dir,
+    )
+    resolved_text = strip_comments(resolved_text + "\n" + overlay_text)
 
     resolved = args.output / "resolved.dts"
-    resolved.write_text(
-        board_text
-        + "\n/* Application overlay: "
-        + args.overlay.name
-        + " */\n"
-        + overlay_text
-        + "\n",
-        encoding="utf-8",
-    )
+    resolved.write_text(resolved_text + "\n", encoding="utf-8")
 
-    all_text = board_text + "\n" + overlay_text
-    compatibles = sorted(set(read_node_compatible(all_text)))
+    labels = parse_nodes(resolved_text)
     lines = [
         "#pragma once",
-        "",
         "/* Generated by tools/devicetree/gen_devicetree.py */",
-        "#define DT_HAS_CHosen 1",
         "",
     ]
-    for compatible in compatibles:
-        macro = sanitize_macro(compatible)
-        lines.append(f"#define DT_COMPAT_{macro} 1")
+
+    lines.append("#define DT_CAT(a, b) DT_CAT1(a, b)")
+    lines.append("#define DT_CAT1(a, b) a##b")
+    lines.append("#define DT_ALIAS(name) DT_ALIAS_##name")
+    lines.append("#define DT_NODELABEL(name) DT_NODELABEL_##name")
+    lines.append("#define DT_REG_ADDR(node) DT_CAT(node, _REG_ADDR)")
+    lines.append("#define DT_REG_SIZE(node) DT_CAT(node, _REG_SIZE)")
+    lines.append("#define DT_GPIO_PIN(node) DT_CAT(node, _GPIO_PIN)")
+    lines.append("#define DT_PROP_reg(node) DT_CAT(node, _REG_ADDR)")
+    lines.append("#define DT_PROP_gpios(node) DT_CAT(node, _GPIO_PIN)")
+    lines.append("#define DT_PROP_status(node) DT_CAT(node, _PROP_STATUS)")
+    lines.append("#define DT_PROP_label(node) DT_CAT(node, _PROP_LABEL)")
+    lines.append("#define DT_PROP_compatible(node) DT_CAT(node, _PROP_COMPATIBLE)")
+    lines.append("#define DT_PROP(node, prop) DT_CAT(DT_PROP_, prop)(node)")
+    lines.append("")
+
+    for label, node in sorted(labels.items()):
+        node_macro = node.macro_name
+        lines.append(f"#define DT_NODELABEL_{sanitize_macro(label)} {node_macro}")
+        lines.append(f"#define DT_ALIAS_{sanitize_macro(label)} {node_macro}")
+
+        properties = node.properties
+        compatibles = properties.get("compatible", [])
+        for compatible in compatibles:
+            lines.append(
+                f"#define DT_COMPAT_{sanitize_macro(compatible)} 1"
+            )
+
+        reg = properties.get("reg", [])
+        reg_cells = parse_cells(" ".join(reg))
+        if reg_cells:
+            lines.append(f"#define {node_macro}_REG_ADDR 0x{reg_cells[0]:08X}")
+            if len(reg_cells) > 1:
+                lines.append(f"#define {node_macro}_REG_SIZE 0x{reg_cells[1]:08X}")
+
+        gpios = properties.get("gpios", [])
+        gpio_cells = parse_cells(" ".join(gpios))
+        if gpio_cells:
+            lines.append(f"#define {node_macro}_GPIO_PIN {gpio_cells[0]}")
+            if len(gpio_cells) > 1:
+                lines.append(f"#define {node_macro}_GPIO_FLAGS {gpio_cells[1]}")
+
+        for property_name, values in properties.items():
+            macro_suffix = sanitize_macro(property_name)
+            if property_name == "status":
+                lines.append(
+                    f"#define {node_macro}_PROP_STATUS \"{values[0]}\""
+                )
+            elif property_name == "label":
+                lines.append(
+                    f"#define {node_macro}_PROP_LABEL \"{values[0]}\""
+                )
+            elif property_name in (
+                "clock-frequency",
+                "sample-rate-hz",
+                "bus-width",
+            ):
+                integer_values = parse_cells(" ".join(values))
+                if integer_values:
+                    macro = property_name.upper().replace("-", "_")
+                    lines.append(
+                        f"#define {node_macro}_{macro} {integer_values[0]}"
+                    )
+                    lines.append(
+                        f"#define {node_macro}_PROP_{macro_suffix} "
+                        f"{integer_values[0]}"
+                    )
+            elif property_name == "compatible":
+                lines.append(
+                    f"#define {node_macro}_PROP_COMPATIBLE "
+                    f"\"{'\",\"'.join(values)}\""
+                )
+            elif property_name == "reg":
+                continue
+            elif property_name == "gpios":
+                lines.append(
+                    f"#define {node_macro}_PROP_GPIOS {gpio_cells[0] if gpio_cells else 0}"
+                )
+            else:
+                integer_values = parse_cells(" ".join(values))
+                if integer_values:
+                    lines.append(
+                        f"#define {node_macro}_PROP_{macro_suffix} "
+                        f"{integer_values[0]}"
+                    )
+                else:
+                    lines.append(
+                        f"#define {node_macro}_PROP_{macro_suffix} "
+                        f"\"{values[0]}\""
+                    )
+
+        lines.append("")
 
     (args.output / "devicetree_generated.h").write_text(
         "\n".join(lines) + "\n",

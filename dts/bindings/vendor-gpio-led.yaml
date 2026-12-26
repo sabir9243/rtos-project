@@ -7,6 +7,9 @@ properties:
   reg:
     description: Peripheral register base
     required: true
+  gpios:
+    description: GPIO pin and flags
+    required: true
   status:
     description: Enable or disable the device node
   label:

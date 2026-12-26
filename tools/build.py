@@ -81,6 +81,8 @@ def main() -> int:
         ROOT / "tools/devicetree/gen_devicetree.py",
         "--board-dts",
         board / f"{args.board}.dts",
+        "--soc-dts",
+        soc,
         "--overlay",
         application / "app.overlay",
         "--bindings",

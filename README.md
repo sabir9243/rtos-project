@@ -47,3 +47,16 @@ The resulting configuration is stored in `out/<application>/.config`.
 ## Device Tree
 
 The board DTS is combined with `builds/<application>/app.overlay` during orchestration. `devicetree_generated.h` is written for C/C++ consumers. A production build should replace the lightweight DTS merger with `dtc`/`fdtoverlay` and schema validation.
+
+The generator provides Zephyr-style nodelabel and alias helpers:
+
+```c
+#include "devicetree_generated.h"
+
+uintptr_t led_sio_base = DT_REG_ADDR(DT_ALIAS_LED0);
+uint32_t led_pin = DT_PROP(DT_ALIAS_LED0, gpios);
+```
+
+Available property helpers include `DT_REG_ADDR()`, `DT_REG_SIZE()`,
+`DT_GPIO_PIN()`, `DT_PROP(..., gpios)`, `DT_PROP(..., status)`, and
+`DT_PROP(..., label)`.

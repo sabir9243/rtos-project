@@ -1,10 +1,10 @@
-/ {
-    led0: led {
-        compatible = "vendor,gpio-led";
-        label = "PICO_LED";
-        status = "okay";
-    };
+&led0 {
+    gpios = <25 1>;
+    label = "PICO_ANALYSER_LED";
+    status = "okay";
+};
 
+/ {
     analyser-settings {
         sample-rate-hz = <1000000>;
         status = "okay";

@@ -5,14 +5,223 @@
     #address-cells = <1>;
     #size-cells = <1>;
 
+    cpus {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        cpu0: cpu@0 {
+            compatible = "arm,cortex-m33";
+            device_type = "cpu";
+            reg = <0>;
+            clock-frequency = <150000000>;
+            status = "okay";
+        };
+
+        cpu1: cpu@1 {
+            compatible = "arm,cortex-m33";
+            device_type = "cpu";
+            reg = <1>;
+            clock-frequency = <150000000>;
+            status = "disabled";
+        };
+    };
+
+    clocks {
+        clk_xosc: xosc {
+            compatible = "raspberrypi,rp2350-xosc";
+            clock-frequency = <12000000>;
+            status = "okay";
+        };
+
+        clk_sys: clk-system {
+            compatible = "fixed-clock";
+            clock-frequency = <150000000>;
+            status = "okay";
+        };
+    };
+
+    memory@20000000 {
+        device_type = "memory";
+        reg = <0x20000000 0x82000>;
+    };
+
+    flash0: flash@10000000 {
+        compatible = "raspberrypi,rp2350-flash";
+        reg = <0x10000000 0x400000>;
+        status = "okay";
+    };
+
     soc: soc {
         compatible = "simple-bus";
         #address-cells = <1>;
         #size-cells = <1>;
 
-        led: led@40028000 {
+        resets: reset-controller@40020000 {
+            compatible = "raspberrypi,rp2350-reset";
+            reg = <0x40020000 0x1000>;
+            #reset-cells = <1>;
+            status = "okay";
+        };
+
+        clocks: clock-controller@40010000 {
+            compatible = "raspberrypi,rp2350-clocks";
+            reg = <0x40010000 0x1000>;
+            #clock-cells = <1>;
+            status = "okay";
+        };
+
+        xosc: clock-xosc@40048000 {
+            compatible = "raspberrypi,rp2350-xosc";
+            reg = <0x40048000 0x100>;
+            clock-frequency = <12000000>;
+            status = "okay";
+        };
+
+        pll_sys: pll@40050000 {
+            compatible = "raspberrypi,rp2350-pll";
+            reg = <0x40050000 0x100>;
+            clocks = <&clk_xosc>;
+            clock-frequency = <150000000>;
+            status = "okay";
+        };
+
+        pll_usb: pll@40058000 {
+            compatible = "raspberrypi,rp2350-pll";
+            reg = <0x40058000 0x100>;
+            clocks = <&clk_xosc>;
+            clock-frequency = <48000000>;
+            status = "okay";
+        };
+
+        io_bank0: gpio@40028000 {
+            compatible = "raspberrypi,rp2350-gpio";
+            reg = <0x40028000 0x1000>;
+            gpio-controller;
+            #gpio-cells = <2>;
+            ngpios = <30>;
+            status = "okay";
+        };
+
+        pads_bank0: gpio-pads@40038000 {
+            compatible = "raspberrypi,rp2350-pads";
+            reg = <0x40038000 0x1000>;
+            status = "okay";
+        };
+
+        sio: sio@d0000000 {
+            compatible = "raspberrypi,rp2350-sio";
+            reg = <0xd0000000 0x1000>;
+            status = "okay";
+        };
+
+        uart0: serial@40070000 {
+            compatible = "raspberrypi,rp2350-uart";
+            reg = <0x40070000 0x100>;
+            clocks = <&clk_sys>;
+            interrupts = <20 1>;
+            status = "disabled";
+        };
+
+        uart1: serial@40078000 {
+            compatible = "raspberrypi,rp2350-uart";
+            reg = <0x40078000 0x100>;
+            clocks = <&clk_sys>;
+            interrupts = <21 1>;
+            status = "disabled";
+        };
+
+        spi0: spi@40080000 {
+            compatible = "raspberrypi,rp2350-spi";
+            reg = <0x40080000 0x100>;
+            interrupts = <16 1>;
+            clocks = <&clk_sys>;
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "disabled";
+        };
+
+        spi1: spi@40088000 {
+            compatible = "raspberrypi,rp2350-spi";
+            reg = <0x40088000 0x100>;
+            interrupts = <17 1>;
+            clocks = <&clk_sys>;
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "disabled";
+        };
+
+        i2c0: i2c@40090000 {
+            compatible = "raspberrypi,rp2350-i2c";
+            reg = <0x40090000 0x100>;
+            interrupts = <23 1>;
+            clocks = <&clk_sys>;
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "disabled";
+        };
+
+        i2c1: i2c@40098000 {
+            compatible = "raspberrypi,rp2350-i2c";
+            reg = <0x40098000 0x100>;
+            interrupts = <24 1>;
+            clocks = <&clk_sys>;
+            #address-cells = <1>;
+            #size-cells = <0>;
+            status = "disabled";
+        };
+
+        pwm: pwm@400a0000 {
+            compatible = "raspberrypi,rp2350-pwm";
+            reg = <0x400A0000 0x100>;
+            interrupts = <29 1>;
+            #pwm-cells = <3>;
+            status = "disabled";
+        };
+
+        timer0: timer@400b0000 {
+            compatible = "raspberrypi,rp2350-timer";
+            reg = <0x400b0000 0x100>;
+            interrupts = <14 1>;
+            status = "disabled";
+        };
+
+        timer1: timer@400b8000 {
+            compatible = "raspberrypi,rp2350-timer";
+            reg = <0x400b8000 0x100>;
+            interrupts = <15 1>;
+            status = "disabled";
+        };
+
+        adc: adc@400c0000 {
+            compatible = "raspberrypi,rp2350-adc";
+            reg = <0x400C0000 0x100>;
+            interrupts = <27 1>;
+            #io-channel-cells = <1>;
+            status = "disabled";
+        };
+
+        watchdog: watchdog@400d0000 {
+            compatible = "raspberrypi,rp2350-watchdog";
+            reg = <0x400d0000 0x100>;
+            status = "okay";
+        };
+
+        dma: dma@50000000 {
+            compatible = "raspberrypi,rp2350-dma";
+            reg = <0x50000000 0x1000>;
+            interrupts = <10 1>;
+            dma-channels = <16>;
+            #dma-cells = <1>;
+            status = "disabled";
+        };
+
+        led0: led@d0000000 {
             compatible = "vendor,gpio-led";
-            reg = <0x40028000 0x100>;
+            reg = <0xd0000000 0x1000>;
+            gpios = <25 1>;
+            io-banks = <&io_bank0>;
+            pads = <&pads_bank0>;
+            label = "PICO_LED";
             status = "okay";
         };
     };
