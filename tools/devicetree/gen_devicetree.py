@@ -3,6 +3,11 @@ import pathlib
 import re
 from dataclasses import dataclass, field
 
+try:
+    from devicetree.dtlib import DT
+except ImportError:
+    DT = None
+
 
 def sanitize_macro(value: str) -> str:
     return re.sub(r"[^A-Z0-9]", "_", value.upper())
@@ -60,6 +65,129 @@ def matching_brace(text: str, opening: int) -> int:
             if depth == 0:
                 return index
     return -1
+
+
+def merge_label_updates(text: str, overlay_text: str) -> str:
+    overlay_text = strip_comments(overlay_text)
+    label_pattern = re.compile(r"&([a-zA-Z_][\w-]*)\s*\{")
+
+    for match in list(label_pattern.finditer(overlay_text)):
+        label = match.group(1)
+        opening = match.end() - 1
+        closing = matching_brace(overlay_text, opening)
+        if closing < 0:
+            continue
+        update_content = overlay_text[match.end():closing].strip()
+
+        node_pattern = re.compile(
+            rf"(?m)(?P<label>{re.escape(label)}\s*:)(?:\s*[^{{;]+)?\s*\{{"
+        )
+        node_match = node_pattern.search(text)
+        if not node_match:
+            continue
+
+        node_opening = node_match.end() - 1
+        node_closing = matching_brace(text, node_opening)
+        if node_closing < 0:
+            continue
+
+        node_content = text[node_opening + 1:node_closing]
+        for property_match in re.finditer(
+            r"(?m)^\s*([a-zA-Z_][\w,-]*)\s*(?:=\s*(.*?))?\s*;",
+            update_content,
+        ):
+            property_name = property_match.group(1)
+            property_value = property_match.group(2)
+
+            property_pattern = re.compile(
+                rf"(?m)^\s*{re.escape(property_name)}\s*(?:=.*?)?\s*;"
+            )
+            if property_pattern.search(node_content):
+                node_content = property_pattern.sub(
+                    (
+                        f"{property_name} = {property_value};"
+                        if property_value
+                        else property_name + ";"
+                    ).strip(),
+                    node_content,
+                    count=1,
+                )
+            else:
+                node_content = (
+                    node_content.rstrip()
+                    + "\n            "
+                    + (
+                        f"{property_name} = {property_value};"
+                        if property_value
+                        else property_name + ";"
+                    )
+                )
+
+        text = (
+            text[:node_opening + 1]
+            + node_content
+            + text[node_closing:]
+        )
+
+    text = label_pattern.sub("", text)
+    return text
+
+
+def extract_overlay_root_content(overlay_text: str) -> list[str]:
+    overlay_text = strip_comments(overlay_text)
+    content: list[str] = []
+    root_pattern = re.compile(r"/\s*\{")
+
+    for match in root_pattern.finditer(overlay_text):
+        opening = match.end() - 1
+        closing = matching_brace(overlay_text, opening)
+        if closing >= 0:
+            content.append(overlay_text[match.end():closing].strip())
+
+    return content
+
+
+def merge_root_blocks(text: str) -> str:
+    root_pattern = re.compile(r"/\s*\{")
+    root_content: list[str] = []
+    matches = list(root_pattern.finditer(text))
+
+    if not matches:
+        return text
+
+    first_opening = matches[0].end() - 1
+    prefix_parts: list[str] = []
+    consumed_until = 0
+
+    for match in matches:
+        opening = match.end() - 1
+        closing = matching_brace(text, opening)
+        if closing < 0:
+            continue
+
+        prefix_parts.append(text[consumed_until:match.start()])
+        root_content.append(text[match.end():closing].strip())
+        consumed_until = closing + 1
+
+    if first_opening < len(text):
+        suffix = text[consumed_until:]
+    else:
+        suffix = ""
+
+    merged_prefix = "".join(
+        part for part in prefix_parts
+        if "/dts-v1/;" not in part
+    ).strip()
+    merged_prefix = re.sub(r"(?m)^/dts-v1/;\s*", "", merged_prefix)
+
+    merged_root = "/ {\n"
+    for content in root_content:
+        if content:
+            merged_root += "\n" + content + "\n"
+    merged_root += "};\n"
+
+    suffix = re.sub(r"(?m)^/dts-v1/;\s*", "", suffix)
+    return ("/dts-v1/;\n\n" + merged_prefix + "\n" + merged_root + suffix).strip() + "\n"
 
 
 def remove_nested_blocks(text: str) -> str:
@@ -225,18 +353,48 @@ def main() -> int:
 
     args.output.mkdir(parents=True, exist_ok=True)
 
-    board_text = args.board_dts.read_text(encoding="utf-8")
     overlay_text = args.overlay.read_text(encoding="utf-8")
     soc_dir = args.soc_dts or args.board_dts.parent
-    resolved_text = expand_includes(
-        board_text,
-        args.board_dts.parent,
-        soc_dir,
+
+    if DT is None:
+        raise RuntimeError(
+            "The devicetree package is required. "
+            "Install devicetree via tools/requirements.txt."
+        )
+
+    base_dt = DT(
+        str(args.board_dts),
+        include_path=(str(args.board_dts.parent), str(soc_dir)),
+        force=True,
     )
-    resolved_text = strip_comments(resolved_text + "\n" + overlay_text)
+    resolved_text = str(base_dt.root)
+    resolved_text = merge_label_updates(resolved_text, overlay_text)
+
+    overlay_root_content = extract_overlay_root_content(overlay_text)
+    for root_content in overlay_root_content:
+        if root_content:
+            root_opening = resolved_text.find("{")
+            root_closing = matching_brace(resolved_text, root_opening)
+            if root_opening < 0 or root_closing < 0:
+                raise RuntimeError("Could not merge application root overlay")
+            resolved_text = (
+                resolved_text[:root_closing]
+                + "\n"
+                + root_content
+                + "\n"
+                + resolved_text[root_closing:]
+            )
+
+    resolved_text = "/dts-v1/;\n\n" + resolved_text
 
     resolved = args.output / "resolved.dts"
     resolved.write_text(resolved_text + "\n", encoding="utf-8")
+
+    DT(
+        str(resolved),
+        include_path=(str(args.output),),
+        force=True,
+    )
 
     labels = parse_nodes(resolved_text)
     lines = [

@@ -60,3 +60,15 @@ uint32_t led_pin = DT_PROP(DT_ALIAS_LED0, gpios);
 Available property helpers include `DT_REG_ADDR()`, `DT_REG_SIZE()`,
 `DT_GPIO_PIN()`, `DT_PROP(..., gpios)`, `DT_PROP(..., status)`, and
 `DT_PROP(..., label)`.
+
+`out/<application>/resolved.dts` is the final merged DTS source:
+
+- All `/include/` directives have been expanded.
+- Board DTSI and SoC DTSI content is present in the output.
+- Application overlay properties have been applied to nodelabel targets.
+- Overlay blocks such as `&led0 { ... };` are removed.
+- Only one `/dts-v1/;` declaration remains.
+
+Label references such as `&led0`, `&uart0`, and `&clk_sys` remain in the
+text source for readable phandle relationships. They are resolved to numeric
+phandles when the DTS is compiled to DTB format.
