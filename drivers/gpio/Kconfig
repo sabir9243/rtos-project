@@ -1,0 +1,5 @@
+config RP2350_GPIO
+    bool "RP2350_GPIO"
+    default n
+    depends on SOC_RP2350
+    help "enable gpio"
