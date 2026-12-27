@@ -1,3 +1,5 @@
 add_library(project_drivers INTERFACE)
 add_directory_if(CONFIG_DRIVER_LED led)
-
+add_directory_if(CONFIG_DRIVER_GPIO gpio)
+add_directory_if(CONFIG_DRIVER_UART uart)
+add_directory_if(CONFIG_DRIVER_KEY key)
