@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+description: Raspberry Pi RP2350 pin controller
+
+compatible: "raspberrypi,rp2350-pinctrl"
+
+properties:
+  io-bank:
+    description: IO_BANK0 GPIO controller phandle
+    required: true
+  pads-bank:
+    description: PADS_BANK0 register controller phandle
+    required: true
+  gpio-available-ranges:
+    description: Pairs of base pin and GPIO count
+    required: true
+  status:
+    description: Enable or disable the pin controller

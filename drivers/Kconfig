@@ -20,5 +20,16 @@ config DRIVER_PINCTRL
   bool "pinctrl driver"
   default n
 
+config GPIO
+  bool "GPIO API"
+  default n
+
+config PINCTRL
+  bool "Pinctrl API"
+  default n
+
+source "drivers/pinctrl/Kconfig"
+source "drivers/gpio/Kconfig"
+
 endmenu
 

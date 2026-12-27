@@ -1,6 +1,6 @@
 config RP2350_PINCTRL
     bool "RP2350_PINCTRL"
     default n
-    depends on PINCTRL
+    depends on PINCTRL && SOC_RP2350
     help
       This option enables the RP2350 pinctrl driver.

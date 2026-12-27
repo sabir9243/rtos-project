@@ -13,10 +13,30 @@
         status = "okay";
     };
 
-    pinctrl {
+    pinctrl: pinctrl {
         compatible = "raspberrypi,rp2350-pinctrl";
         gpio-available-ranges = <0 30>;
+        io-bank = <&io_bank0>;
+        pads-bank = <&pads_bank0>;
         status = "okay";
+
+        led_default: led_default {
+            pins = <25>;
+            function = <5>;
+            bias-disable;
+            drive-strength = <8>;
+            input-enable;
+            output-enable;
+        };
+
+        uart0_default: uart0_default {
+            pins = <0 1>;
+            function = <2>;
+            bias-disable;
+            drive-strength = <4>;
+            input-enable;
+            output-enable;
+        };
     };
 
     board-led {
