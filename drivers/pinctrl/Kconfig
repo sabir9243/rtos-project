@@ -1,0 +1,6 @@
+config RP2350_PINCTRL
+    bool "RP2350_PINCTRL"
+    default n
+    depends on PINCTRL
+    help
+      This option enables the RP2350 pinctrl driver.

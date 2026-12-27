@@ -1,0 +1,1 @@
+add_source_if(CONFIG_RP2350_PINCTRL rp2350_pinctrl.c)

@@ -16,5 +16,9 @@ config DRIVER_GPIO
   bool "gpio driver"
   default n
 
+config DRIVER_PINCTRL
+  bool "pinctrl driver"
+  default n
+
 endmenu
 
