@@ -25,10 +25,10 @@ enum pinctrl_function {
 };
 
 enum pinctrl_drive_strength {
-    PINCTRL_DRIVE_2MA,
-    PINCTRL_DRIVE_4MA,
-    PINCTRL_DRIVE_8MA,
-    PINCTRL_DRIVE_12MA,
+    PINCTRL_DRIVE_2MA = 0,
+    PINCTRL_DRIVE_4MA = 1,
+    PINCTRL_DRIVE_8MA = 2,
+    PINCTRL_DRIVE_12MA = 3,
 };
 
 struct pinctrl_config {
@@ -53,6 +53,21 @@ struct pinctrl_state {
 #define PINCTRL_SCHMITT_ENABLE  (1U << 1)
 #define PINCTRL_INPUT_ENABLE    (1U << 2)
 #define PINCTRL_OUTPUT_DISABLE  (1U << 3)
+#define PINCTRL_OPEN_DRAIN      (1U << 4)
+
+#define PINCTRL_CONFIG_INIT(_pin, _function, _bias, _drive_strength, _flags) \
+    {                                                                     \
+        .pin = (_pin),                                                    \
+        .function = (_function),                                          \
+        .bias = (_bias),                                                  \
+        .drive_strength = (_drive_strength),                              \
+        .flags = (_flags),                                                \
+    }
+
+#define PINCTRL_CONFIGURE_PIN(_pin, _function) \
+    pinctrl_configure(&(struct pinctrl_config)PINCTRL_CONFIG_INIT(       \
+        (_pin), (_function), PINCTRL_BIAS_NONE, PINCTRL_DRIVE_4MA,       \
+        PINCTRL_INPUT_ENABLE))
 
 int pinctrl_configure(const struct pinctrl_config *config);
 int pinctrl_configure_state(const struct pinctrl_state *state);

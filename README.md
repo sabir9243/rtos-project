@@ -94,3 +94,41 @@ Available property helpers include `DT_REG_ADDR()`, `DT_REG_SIZE()`,
 Label references such as `&led0`, `&uart0`, and `&clk_sys` remain in the
 text source for readable phandle relationships. They are resolved to numeric
 phandles when the DTS is compiled to DTB format.
+
+## Pinctrl
+
+Board pin states are declared under the board DTSI pinctrl node:
+
+```dts
+led_default: led_default {
+    pins = <25>;
+    function = <5>;        /* RP2350 SIO function */
+    bias-disable;
+    drive-strength = <8>;  /* 2, 4, 8, or 12 mA */
+    input-enable;
+    output-enable;
+};
+```
+
+The build generator converts each DTS pin state into a typed C state. The
+application can apply it with the generated name:
+
+```c
+#include "pinctrl_states.h"
+
+if (PINCTRL_APPLY_LED_DEFAULT() != 0) {
+    return -1;
+}
+```
+
+For a custom pin configuration, use `PINCTRL_CONFIG_INIT()` or configure one
+pin directly:
+
+```c
+pinctrl_configure(&(struct pinctrl_config)PINCTRL_CONFIG_INIT(
+    25,
+    PINCTRL_FUNC_SIO,
+    PINCTRL_BIAS_NONE,
+    PINCTRL_DRIVE_8MA,
+    PINCTRL_INPUT_ENABLE));
+```
