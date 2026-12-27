@@ -1,7 +1,7 @@
 set(RELEASE_PROJECT_DIR "${CMAKE_SOURCE_DIR}/RELEASE/pico-analyser")
 file(MAKE_DIRECTORY "${RELEASE_PROJECT_DIR}")
 
-set(FIRMWARE_ELF "${CMAKE_BINARY_DIR}/application/pico-analyser.elf")
+set(FIRMWARE_ELF "${CMAKE_BINARY_DIR}/pico-analyser.elf")
 set(FIRMWARE_BIN "${CMAKE_BINARY_DIR}/pico-analyser.bin")
 set(FIRMWARE_HEX "${CMAKE_BINARY_DIR}/pico-analyser.hex")
 

@@ -32,6 +32,28 @@ python tools/build.py --build pico-analyser --board pico-2 --soc rp2350
 
 The result is written under `out/pico-analyser/` and `RELEASE/pico-analyser/`.
 
+## CMake source helpers
+
+Component CMake files collect sources and directories with these global helpers:
+
+```cmake
+add_source(file.c)
+add_source_if(CONFIG_FEATURE file.c)
+add_directory(directory)
+add_directory_if(CONFIG_FEATURE directory)
+```
+
+The root CMake creates the final `app` executable from the collected source
+list. Component files should not define component-local executables or add
+compiler flags.
+
+Compiler flags are owned by common, architecture, board, and SoC CMake support:
+
+- `cmake/compiler_flags.cmake`: shared freestanding flags
+- `arch/cortex-m33/CMakeLists.txt`: Cortex-M33 CPU flags
+- `soc/rp2350/soc.cmake`: RP2350 definitions and linker flags
+- `boards/pico-2/board.cmake`: Pico 2 board definitions
+
 ## Configuration precedence
 
 Fragments are applied in this order:

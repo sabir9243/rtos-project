@@ -1,2 +1,2 @@
-add_subdirectory(cortex-m33)
+add_directory(cortex-m33)
 

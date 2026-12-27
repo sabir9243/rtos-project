@@ -12,5 +12,9 @@ config DRIVER_KEY
   bool "Key input driver"
   default n
 
+config DRIVER_GPIO
+  bool "gpio driver"
+  default n
+
 endmenu
 

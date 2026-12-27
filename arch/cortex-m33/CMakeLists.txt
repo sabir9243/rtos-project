@@ -1,12 +1,7 @@
-add_library(project_arch OBJECT
-  startup.S
-)
-
-target_compile_options(project_arch PRIVATE
+add_global_compile_options(
   -mcpu=cortex-m33
   -mthumb
-  -ffreestanding
-  -fno-exceptions
-  -fno-rtti
 )
+
+add_source(startup.S)
 
